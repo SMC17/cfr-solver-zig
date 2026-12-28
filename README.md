@@ -2,7 +2,7 @@
 
 **[Status](STATUS.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/SMC17/cfr-solver-zig/issues) · [Public roadmap](https://github.com/users/SMC17/projects/16)**
 
-A private, Apache-2.0 research prototype for a fixed three-card Kuhn game.
+An Apache-2.0 research prototype for a fixed three-card Kuhn game.
 The trainer enumerates all six deals. It is not a general extensive-game solver.
 
 ## One task
@@ -41,7 +41,15 @@ The former claim catalog returned `proven` unconditionally. It now reports
 `asserted`. No Lean kernel is run by this package. An optional local
 `proof_manifest.json` metadata check skips when that file is absent; reading
 metadata would still not replay a proof. Historical external proof references
-remain in source comments for provenance, not as current validation.
+remain in source comments for provenance, not as current validation. The manifest's
+`proved` entries point to artifacts that are not in this repository, so they
+cannot be checked from it.
+
+The trainer updates deal by deal in place, floors regrets at zero and averages
+strategies with uniform iteration weights. It is not CFR+ as published, which
+also alternates players and weights later iterations more. The verifier's
+thresholds judge the exported policy only, so they cannot tell these variants
+apart; the unit tests pin the one implemented here.
 
 `exploitabilityBound()` and `currentEpsilonBound()` evaluate an algebraic
 expression. They do not measure the exported policy or establish that theorem
@@ -55,9 +63,11 @@ python3 tools/selfserve.py selfserve.json --repo . --out /tmp/kuhn-selfserve
 
 The shared recipe retains committed source, executable, command logs, exact
 revision and checksums. Push/PR/manual/monthly workflow configuration and an
-intentional preview-tag gate reuse the existing maintenance path. Private
-visibility is preserved. Hosted configuration alone is not a passing run.
+intentional preview-tag gate reuse the existing maintenance path. Hosted
+configuration alone is not a passing run.
 
-## Unified C ABI, Python Wheel & WASM
+## Related repository
 
-Core primitives from this repository are also cross-pollinated into **[SMC17/zinging (`zig-substrate`)](https://github.com/SMC17/zinging)** with C11 ABI bindings (`199` symbols), standalone Python wheels, JSON-RPC daemon (`substrate serve`), and `wasm32` builds.
+[SMC17/zinging](https://github.com/SMC17/zinging), a private repository, has its
+own Kuhn CFR module alongside its C ABI, Python wheel and WASM work. This
+repository builds none of those bindings or packages.
