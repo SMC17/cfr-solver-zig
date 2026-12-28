@@ -1,5 +1,6 @@
-//! Kuhn poker CFR+ prototype. Historical external proof references follow;
-//! this package does not replay their Lean proofs.
+//! Kuhn poker CFR prototype with CFR+ regret flooring and uniform averaging.
+//! Historical external proof references follow; this package does not replay
+//! their Lean proofs.
 //!
 //! The formal anchor (aristotle-toolkit, Poker_KuhnTwoSided.lean, project a52066c0):
 //!   kuhnT1_value        : valueQ eqP1Q kuhnT1 = -1/18   (native_decide, exact ℚ)
@@ -136,13 +137,67 @@ test "CFR trajectory approaches the known Kuhn reference value" {
 test "average strategy properties: bluff ratio alpha in [0,1/3], K always calls" {
     var t = Trainer{};
     _ = t.train(20_000);
-    // Kuhn equilibria: P1 bets J (bluffs) with alpha in [0,1/3]; with K bets 3*alpha.
+    // Kuhn equilibria: the first player bets J (bluffs) with alpha in [0,1/3].
     const j_open = t.isets[Trainer.key(0, 0)].average();
     const alpha = j_open[BET];
     try std.testing.expect(alpha >= -0.02 and alpha <= 1.0 / 3.0 + 0.02);
-    // P2 with K facing a bet always calls.
+    // The second player with K facing a bet always calls.
     const k_facing_bet = t.isets[Trainer.key(2, 2)].average();
     try std.testing.expect(k_facing_bet[BET] > 0.97);
+}
+
+// The convergence checks above pass with several different algorithms, and with
+// an accumulator weighted by the wrong player's reach. These tests pin the one
+// actually implemented. Expected numbers: scripts/reference_schedule.py.
+const reference_regret = [12][2]f64{
+    .{ 1.0, 0.375 },
+    .{ 0.0, 0.125 },
+    .{ 0.25, 0.0 },
+    .{ 0.25, 0.0 },
+    .{ 0.6850367024280067, 0.2600367024280068 },
+    .{ 0.8, 0.125 },
+    .{ 0.2, 2.4642857142857144 },
+    .{ 0.5, 1.9500000000000002 },
+    .{ 1.0, 0.25 },
+    .{ 0.0, 0.2292490118577075 },
+    .{ 0.0, 1.5 },
+    .{ 0.0, 1.5 },
+};
+const reference_strategy = [12][2]f64{
+    .{ 0.5, 3.5 },
+    .{ 0.5, 3.5 },
+    .{ 3.5, 0.5 },
+    .{ 0.25, 0.25 },
+    .{ 1.5299265951439864, 2.470073404856014 },
+    .{ 0.5, 3.5 },
+    .{ 1.0714285714285714, 2.928571428571429 },
+    .{ 0.47857142857142854, 1.0513551665725578 },
+    .{ 1.3, 2.7 },
+    .{ 2.0, 2.0 },
+    .{ 0.5, 3.5 },
+    .{ 0.25, 1.05 },
+};
+
+test "two iterations match the independent replay of the schedule" {
+    var t = Trainer{};
+    _ = t.train(2);
+    for (&t.isets, reference_regret, reference_strategy) |*info, regret, strategy| {
+        for (0..2) |a| {
+            try std.testing.expectApproxEqAbs(regret[a], info.regret_sum[a], 1e-12);
+            try std.testing.expectApproxEqAbs(strategy[a], info.strategy_sum[a], 1e-12);
+        }
+        const sum = strategy[0] + strategy[1];
+        try std.testing.expectApproxEqAbs(strategy[1] / sum, info.average()[BET], 1e-12);
+    }
+}
+
+test "the strategy sum is weighted by the acting player's own reach" {
+    var t = Trainer{};
+    // Make the first player check a jack with probability 2/3.
+    t.isets[Trainer.key(0, 0)].regret_sum = .{ 2, 1 };
+    _ = t.cfr(.{ 0, 1 }, 0, 1.0, 1.0);
+    const after = t.isets[Trainer.key(0, 3)].strategy_sum;
+    try std.testing.expectApproxEqAbs(@as(f64, 2.0 / 3.0), after[0] + after[1], 1e-12);
 }
 
 test "optional stored proof-manifest metadata" {

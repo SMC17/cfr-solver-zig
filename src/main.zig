@@ -169,12 +169,13 @@ test "CFR+ regret update stays non-negative" {
 }
 
 test "Solver evaluates its declared algebraic expression" {
-    const MySolver = Solver(1.0);
+    // The largest Kuhn payoff is 2 (a called bet).
+    const MySolver = Solver(2.0);
     var s = MySolver.init(std.testing.allocator);
     defer s.deinit();
     try s.iterate(1000);
     const eps = s.currentEpsilonBound();
-    try std.testing.expect(eps <= 2.0 / @sqrt(1000.0) + 1e-9);
+    try std.testing.expect(eps <= 4.0 / @sqrt(1000.0) + 1e-9);
 }
 
 test "claim gates report assertions rather than kernel verification" {
